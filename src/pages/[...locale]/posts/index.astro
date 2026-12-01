@@ -13,6 +13,8 @@ import PostCard from '../../../components/PostCard.astro';
 
 export async function getStaticPaths() {
   const site = (await getEntry('site', 'site'))!.data;
+  // No Posts library in this project: no archive either.
+  if ((await getCollection('posts')).length === 0) return [];
   return site.locales.map((locale) => ({
     params: { locale: locale === site.defaultLocale ? undefined : locale },
     props: { lang: { locale, defaultLocale: site.defaultLocale } satisfies Lang },
