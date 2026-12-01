@@ -86,7 +86,7 @@ async function main() {
     }
     if (result.response.status === 403) {
       throw new Error(
-        'The setup token may not publish: it needs the content.publish ability as well as create, update and read.\n' +
+        'The setup token may not publish: it needs the content.publish ability ("Publish and withdraw" in the token form) as well as create, update and read.\n' +
           'Mint one with the prefilled link in .env.example, put it in FLATNODE_SETUP_TOKEN, then run this again; it continues where it stopped.',
       );
     }
@@ -252,7 +252,7 @@ function done() {
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
   if (error instanceof FlatnodeApiError && error.status === 403) {
-    console.error('The setup token needs the abilities create, update, read and content.publish. See .env.example for a link that prefills the form.');
+    console.error('The setup token needs the abilities create, update, read and content.publish ("Publish and withdraw" in the token form). See .env.example for a link that prefills the form.');
   }
   console.error('Run it again once that is fixed: the setup continues where it stopped.');
   process.exit(1);

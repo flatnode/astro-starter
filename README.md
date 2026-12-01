@@ -17,13 +17,16 @@ npm create astro@latest -- --template flatnode/astro-starter
    `https://admin.flatnode.net/projects/<project>/api-tokens?name=astro-site&abilities=read&expires=365`
 3. **Configure**: `cp .env.example .env` and paste the token into `FLATNODE_TOKEN`.
 4. **Provision the starter's content model** (optional, for an empty project): mint a second
-   token with `create,update,read,content.publish`, put it in `FLATNODE_SETUP_TOKEN`, and run
+   token with `create,update,read,content.publish` - in the token form those are the
+   *Create everything*, *Update everything*, *Read everything* and **Publish and withdraw**
+   boxes, and the last one is the one that is easy to miss - put it in `FLATNODE_SETUP_TOKEN`,
+   and run
    `npm run flatnode:setup`. It creates eight components with handles, a *Posts* library and a
    few sample pages and posts, then tells you to delete that token. Run it again and it
    changes nothing. On a project that already has pages it adds the components and the
    library only.
 
-   Two things stop it, and it says which: a token without `content.publish`, and a project
+   Two things stop it, and it says which: a token without *Publish and withdraw*, and a project
    with *Require approval before publishing* switched on in Project settings, since one token
    cannot submit and approve its own work. Fix the cause and run it again; it continues where
    it stopped rather than needing a clean project.
