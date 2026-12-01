@@ -1,0 +1,23 @@
+---
+/**
+ * Render a slot: every live child through the block its handle names. An unpublished child
+ * arrives as `null` and is skipped; a handle without a block renders `Unknown`.
+ */
+import { children, type Slot } from '../flatnode/nodes.ts';
+import type { Lang } from '../flatnode/locale.ts';
+import { blocks } from './index.ts';
+import Unknown from './Unknown.astro';
+
+interface Props {
+  items: Slot;
+  lang: Lang;
+}
+
+const { items, lang } = Astro.props;
+const registry = blocks as Record<string, typeof Unknown>;
+---
+
+{children(items).map((block) => {
+  const Block = registry[block._handle ?? ''] ?? Unknown;
+  return <Block block={block} lang={lang} />;
+})}

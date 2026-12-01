@@ -11,19 +11,19 @@
 import type { Loader, LoaderContext } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { flatnode, mapLimit, must } from './client.ts';
-import type { Document, DocumentRender, RenderedNode } from './nodes.ts';
+import type { AnyNode, Document, DocumentRender, RenderedNode } from './nodes.ts';
 import { resolvedLocale } from './locale.ts';
 
-/** What the layout needs about the project, written to the `pages` collection's meta. */
-export interface SiteInfo {
+/** What the layout needs about the project: the single entry of the `site` collection. */
+export type SiteInfo = {
   title: string;
   locales: string[];
   defaultLocale: string;
   /** Every published document, with its path from the root, in tree order. */
   tree: TreePage[];
-}
+};
 
-export interface TreePage {
+export type TreePage = {
   uuid: string;
   title: string;
   slug: string;
@@ -31,7 +31,7 @@ export interface TreePage {
   path: string;
   parent: string | null;
   depth: number;
-}
+};
 
 export const pageSchema = z.object({
   uuid: z.string(),
@@ -43,7 +43,7 @@ export const pageSchema = z.object({
   depth: z.number(),
   parent: z.string().nullable(),
   /** The rendered root node, in the shape of its component. */
-  root: z.custom<RenderedNode>((v) => typeof v === 'object' && v !== null),
+  root: z.custom<AnyNode>((v) => typeof v === 'object' && v !== null),
 });
 
 export type PageData = z.infer<typeof pageSchema>;
@@ -51,19 +51,67 @@ export type PageData = z.infer<typeof pageSchema>;
 export const entrySchema = z.object({
   entry: z.string(),
   locale: z.string(),
-  node: z.custom<RenderedNode>((v) => typeof v === 'object' && v !== null),
+  node: z.custom<AnyNode>((v) => typeof v === 'object' && v !== null),
 });
 
 export type EntryData = z.infer<typeof entrySchema>;
 
 const PARALLEL = 6;
 
+/** Share one `GET /project` and one `GET /document` between the loaders of a single load pass. */
+const memo = new Map<string, { at: number; value: Promise<unknown> }>();
+function shared<T>(key: string, fn: () => Promise<T>, ttlMs = 10_000): Promise<T> {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
+  const value = fn();
+  memo.set(key, { at: Date.now(), value });
+  return value;
+}
+
+const project = () => shared('project', async () => must(await flatnode().api.GET('/project')).data!);
+const documents = () => shared('documents', async () => (must(await flatnode().api.GET('/document')).data ?? []) as Document[]);
+
+export const siteSchema = z.object({
+  title: z.string(),
+  locales: z.array(z.string()),
+  defaultLocale: z.string(),
+  tree: z.array(
+    z.object({
+      uuid: z.string(),
+      title: z.string(),
+      slug: z.string(),
+      path: z.string(),
+      parent: z.string().nullable(),
+      depth: z.number(),
+    }),
+  ),
+});
+
+/** One entry, id `site`: the project's title, locales and published page tree. */
+export function flatnodeSite(): Loader {
+  return {
+    name: 'flatnode-site',
+    schema: siteSchema,
+    async load({ store, generateDigest, parseData }: LoaderContext) {
+      const [p, rows] = await Promise.all([project(), documents()]);
+      const site: SiteInfo = {
+        title: p.title,
+        locales: p.locales,
+        defaultLocale: p.defaultLocale,
+        tree: buildTree(rows.filter((row) => row.published)),
+      };
+      const data = await parseData({ id: 'site', data: site });
+      store.set({ id: 'site', data, digest: generateDigest(data) });
+    },
+  };
+}
+
 export function pageId(locale: string, path: string): string {
   return `${locale}/${path}`;
 }
 
 /** Documents in tree order with their paths, from one `GET /document`. */
-function buildTree(rows: Document[]): TreePage[] {
+export function buildTree(rows: Document[]): TreePage[] {
   const byUuid = new Map(rows.map((row) => [row._uuid, row]));
   const pathOf = new Map<string, string>();
   const resolve = (row: Document): string => {
@@ -91,16 +139,10 @@ export function flatnodePages(): Loader {
   return {
     name: 'flatnode-pages',
     schema: pageSchema,
-    async load({ store, meta, logger, generateDigest, parseData }: LoaderContext) {
+    async load({ store, logger, generateDigest, parseData }: LoaderContext) {
       const { api } = flatnode();
-      const project = must(await api.GET('/project')).data;
-      const { locales, defaultLocale } = project;
-
-      const listing = must(await api.GET('/document')).data as Document[];
-      const published = listing.filter((row) => row.published);
-      const tree = buildTree(published);
-      const site: SiteInfo = { title: project.title, locales, defaultLocale, tree };
-      meta.set('site', JSON.stringify(site));
+      const [{ locales }, listing] = await Promise.all([project(), documents()]);
+      const tree = buildTree(listing.filter((row) => row.published));
 
       const jobs = tree.flatMap((page) => locales.map((locale) => ({ page, locale })));
       logger.info(`${tree.length} published page(s) × ${locales.length} locale(s)`);
@@ -149,7 +191,7 @@ export function flatnodeLibrary(slug: string, options: LibraryOptions = {}): Loa
     schema: entrySchema,
     async load({ store, logger, generateDigest, parseData }: LoaderContext) {
       const { api } = flatnode();
-      const { locales } = must(await api.GET('/project')).data;
+      const { locales } = await project();
       const libraries = must(await api.GET('/library')).data as Array<{ _uuid: string; slug: string; title: string }>;
       const library = libraries.find((l) => l.slug === slug);
       if (!library) {

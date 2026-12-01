@@ -1,0 +1,63 @@
+---
+/**
+ * An image from Flatnode, pulled at build time in every width the layout needs. Passes the
+ * editor's crop (`variant_id`) to every rendition, and emits `width`/`height` from the pulled
+ * file so the browser reserves the space before the image arrives.
+ */
+import type { ImageRef } from '../flatnode/nodes.ts';
+import { pullRender } from '../flatnode/media.ts';
+
+interface Props {
+  image: ImageRef;
+  /** Rendition widths, smallest to largest. The largest is the fallback `src`. */
+  widths: readonly number[];
+  /** Width divided by height. With it every rendition is cropped to cover that box. */
+  aspect?: number;
+  /** The `sizes` attribute: how wide the image is laid out at each viewport. */
+  sizes: string;
+  alt?: string | null;
+  /** Above the fold: load eagerly and first. */
+  priority?: boolean;
+  class?: string;
+  format?: 'webp' | 'jpg' | 'png';
+  quality?: number;
+}
+
+const { image, widths, aspect, sizes, alt, priority = false, class: className, format = 'webp', quality } = Astro.props;
+
+const pulled = await Promise.all(
+  [...widths].sort((a, b) => a - b).map((w) =>
+    pullRender(image, {
+      w,
+      h: aspect ? Math.round(w / aspect) : undefined,
+      fit: aspect ? 'cover' : undefined,
+      format,
+      q: quality,
+    }),
+  ),
+);
+
+// A source smaller than the box comes back at its own size rather than upscaled, and a
+// rendition with a different aspect ratio would make the srcset jump. Keep the ones that
+// match; the largest that does is the fallback.
+const renditions = aspect ? pulled.filter((r) => Math.abs(r.width / r.height - aspect) / aspect < 0.02) : pulled;
+if (renditions.length < pulled.length && import.meta.env.DEV) {
+  console.warn(`[flatnode] image ${image.id} is smaller than ${pulled[pulled.length - 1]!.width}px wide; ${pulled.length - renditions.length} rendition(s) skipped`);
+}
+const largest = (renditions[renditions.length - 1] ?? pulled[pulled.length - 1])!;
+const srcset = renditions.map((r) => `${r.src} ${r.width}w`).join(', ');
+const altText = alt ?? image.caption ?? image.title ?? '';
+---
+
+<img
+  src={largest.src}
+  srcset={srcset}
+  sizes={sizes}
+  width={largest.width}
+  height={largest.height}
+  alt={altText}
+  loading={priority ? 'eager' : 'lazy'}
+  decoding={priority ? 'sync' : 'async'}
+  fetchpriority={priority ? 'high' : undefined}
+  class={className}
+/>

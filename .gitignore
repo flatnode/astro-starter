@@ -22,3 +22,5 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# pulled images live in node_modules/.flatnode; nothing to ignore here

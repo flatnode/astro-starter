@@ -114,7 +114,6 @@ async function main() {
   for (const [key, image] of Object.entries(images)) {
     const form = new FormData();
     form.set('title', image.title);
-    form.set('caption', image.caption);
     form.set('filename', image.file);
     form.set('data', new Blob([readFileSync(join(ASSETS, image.file))], { type: 'image/jpeg' }), image.file);
     const res = await fetch(`${env.apiBase}/file`, {
@@ -124,6 +123,8 @@ async function main() {
     });
     if (!res.ok) throw new Error(`upload ${image.file}: ${res.status} ${await res.text()}`);
     const { data } = (await res.json()) as { data: { _uuid: string } };
+    // The upload takes title and bytes; the caption is a second call.
+    must(await api.PATCH('/file/{uuid}', { params: { path: { uuid: data._uuid } }, body: { title: image.title, caption: image.caption } }));
     imageIds.set(key, data._uuid);
     log(`  ${image.file}`);
   }

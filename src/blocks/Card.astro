@@ -1,0 +1,18 @@
+---
+import type { BlockProps, CardValue } from './types.ts';
+import { href } from '../flatnode/links.ts';
+import { siteConfig } from '../site.config.ts';
+import Picture from '../components/Picture.astro';
+import Link from '../components/Link.astro';
+
+type Props = BlockProps<CardValue>;
+const { block, lang } = Astro.props;
+const { title, text, image, target } = block._value;
+const url = href(target, lang);
+---
+
+<article class="card">
+  {image && <Picture image={image} widths={siteConfig.widths.card} aspect={4 / 3} sizes="(min-width: 60rem) 18rem, 100vw" />}
+  <h3><Link href={url}>{title}</Link></h3>
+  {text && <p>{text}</p>}
+</article>

@@ -1,0 +1,15 @@
+---
+import type { BlockProps, CardsValue } from './types.ts';
+import Blocks from './Blocks.astro';
+
+type Props = BlockProps<CardsValue>;
+const { block, lang } = Astro.props;
+const { heading, items } = block._value;
+---
+
+<section class="block cards">
+  {heading && <h2>{heading}</h2>}
+  <div class="card-grid">
+    <Blocks items={items} lang={lang} />
+  </div>
+</section>

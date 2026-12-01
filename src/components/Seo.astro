@@ -1,0 +1,46 @@
+---
+/**
+ * Everything in <head> that describes the page: title, description, canonical, Open Graph,
+ * and one hreflang alternate per locale the page exists in.
+ */
+import { htmlLang } from '../flatnode/locale.ts';
+
+export interface Alternate {
+  locale: string;
+  /** Site-relative URL, starting with /. */
+  url: string;
+}
+
+interface Props {
+  title: string;
+  siteTitle: string;
+  description?: string;
+  /** Site-relative URL of this page. */
+  url: string;
+  alternates?: Alternate[];
+  /** Site-relative URL of a social image. */
+  image?: string;
+  locale: string;
+  defaultLocale: string;
+}
+
+const { title, siteTitle, description, url, alternates = [], image, locale, defaultLocale } = Astro.props;
+const site = Astro.site ?? new URL('http://localhost:4321');
+const absolute = (path: string) => new URL(path, site).href;
+const fullTitle = title === siteTitle ? title : `${title} · ${siteTitle}`;
+const defaultAlternate = alternates.find((a) => a.locale === defaultLocale);
+---
+
+<title>{fullTitle}</title>
+<link rel="canonical" href={absolute(url)} />
+{description && <meta name="description" content={description} />}
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={siteTitle} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:url" content={absolute(url)} />
+<meta property="og:locale" content={htmlLang(locale)} />
+{image && <meta property="og:image" content={absolute(image)} />}
+<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+{alternates.length > 1 && alternates.map((a) => <link rel="alternate" hreflang={htmlLang(a.locale)} href={absolute(a.url)} />)}
+{alternates.length > 1 && defaultAlternate && <link rel="alternate" hreflang="x-default" href={absolute(defaultAlternate.url)} />}

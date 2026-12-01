@@ -47,7 +47,7 @@ async function ensure(name: string, pull: () => Promise<ArrayBuffer>): Promise<s
   return file;
 }
 
-function key(parts: Record<string, string | number | undefined | null>): string {
+function key(parts: Record<string, string | number | boolean | undefined | null>): string {
   return createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 }
 

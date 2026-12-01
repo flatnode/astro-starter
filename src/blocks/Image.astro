@@ -1,0 +1,21 @@
+---
+import type { BlockProps, ImageValue } from './types.ts';
+import { siteConfig } from '../site.config.ts';
+import Picture from '../components/Picture.astro';
+
+type Props = BlockProps<ImageValue>;
+const { block } = Astro.props;
+const { image, caption, credit } = block._value;
+---
+
+{image && (
+  <figure class="block figure">
+    <Picture image={image} widths={siteConfig.widths.figure} sizes="(min-width: 60rem) 56rem, 100vw" alt={caption} />
+    {(caption || credit) && (
+      <figcaption>
+        {caption}
+        {credit && <small class="credit">{credit}</small>}
+      </figcaption>
+    )}
+  </figure>
+)}

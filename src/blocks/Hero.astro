@@ -1,0 +1,23 @@
+---
+import type { BlockProps, HeroValue } from './types.ts';
+import { href } from '../flatnode/links.ts';
+import { siteConfig } from '../site.config.ts';
+import Picture from '../components/Picture.astro';
+import Link from '../components/Link.astro';
+
+type Props = BlockProps<HeroValue>;
+const { block, lang } = Astro.props;
+const { heading, text, image, ctaLabel, ctaTarget } = block._value;
+const cta = href(ctaTarget, lang);
+---
+
+<section class="block hero">
+  {image && (
+    <Picture image={image} widths={siteConfig.widths.hero} aspect={16 / 9} sizes="100vw" priority class="hero-image" />
+  )}
+  <div class="hero-copy">
+    <h2>{heading}</h2>
+    {text && <p>{text}</p>}
+    {ctaLabel && <Link href={cta} class="button">{ctaLabel}</Link>}
+  </div>
+</section>

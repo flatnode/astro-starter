@@ -1,0 +1,72 @@
+---
+/**
+ * The page shell: head, header with navigation and a locale switcher, main, footer. The
+ * project's title and page tree come from the `site` collection.
+ */
+import { getEntry } from 'astro:content';
+import { localePath, htmlLang, type Lang } from '../flatnode/locale.ts';
+import Nav from '../components/Nav.astro';
+import Seo, { type Alternate } from '../components/Seo.astro';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  lang: Lang;
+  /** The page's path from the project root, '' for home. Drives the active nav state. */
+  path: string;
+  /** Site-relative URL of this page. */
+  url: string;
+  alternates?: Alternate[];
+  image?: string;
+}
+
+const { title, description, lang, path, url, alternates = [], image } = Astro.props;
+const site = (await getEntry('site', 'site'))!.data;
+---
+
+<!doctype html>
+<html lang={htmlLang(lang.locale)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <Seo
+      title={title}
+      siteTitle={site.title}
+      description={description}
+      url={url}
+      alternates={alternates}
+      image={image}
+      locale={lang.locale}
+      defaultLocale={site.defaultLocale}
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href={localePath(lang, '')}>{site.title}</a>
+      <Nav tree={site.tree} lang={lang} current={path} />
+      {site.locales.length > 1 && (
+        <nav class="locale-switcher" aria-label="Language">
+          {site.locales.map((locale) => {
+            const alternate = alternates.find((a) => a.locale === locale);
+            return alternate ? (
+              <a href={alternate.url} lang={htmlLang(locale)} aria-current={locale === lang.locale ? 'true' : undefined}>{locale}</a>
+            ) : (
+              <span lang={htmlLang(locale)} aria-disabled="true" title="Not available in this language">{locale}</span>
+            );
+          })}
+        </nav>
+      )}
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>{site.title} · Built with <a href="https://flatnode.net" rel="noopener">Flatnode</a> and <a href="https://astro.build" rel="noopener">Astro</a>.</p>
+    </footer>
+  </body>
+</html>

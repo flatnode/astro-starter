@@ -1,0 +1,43 @@
+---
+/**
+ * Every published page in every locale. The route is the document's path from the root,
+ * prefixed with the locale unless it is the default one. The root node goes through the same
+ * block dispatch as everything else: `page` is just another handle.
+ */
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
+import { localePath, type Lang } from '../flatnode/locale.ts';
+import { describe, socialImage } from '../flatnode/describe.ts';
+import Site from '../layouts/Site.astro';
+import Blocks from '../blocks/Blocks.astro';
+
+export async function getStaticPaths() {
+  const site = (await getEntry('site', 'site'))!.data;
+  const pages = await getCollection('pages');
+  return pages.map((entry) => {
+    const lang: Lang = { locale: entry.data.locale, defaultLocale: site.defaultLocale };
+    const url = localePath(lang, entry.data.path);
+    const alternates = pages
+      .filter((other) => other.data.path === entry.data.path)
+      .map((other) => ({ locale: other.data.locale, url: localePath({ locale: other.data.locale, defaultLocale: site.defaultLocale }, other.data.path) }));
+    return { params: { path: url.slice(1) || undefined }, props: { entry, lang, url, alternates } };
+  });
+}
+
+interface Props {
+  entry: CollectionEntry<'pages'>;
+  lang: Lang;
+  url: string;
+  alternates: { locale: string; url: string }[];
+}
+
+const { entry, lang, url, alternates } = Astro.props;
+const { root, title, path, resolvedLocale } = entry.data;
+const image = root ? await socialImage(root) : undefined;
+---
+
+<Site title={title} description={describe(root)} lang={lang} path={path} url={url} alternates={alternates} image={image}>
+  {resolvedLocale !== lang.locale && (
+    <p class="notice" lang={resolvedLocale}>This page is not available in your language yet and is shown in its original one.</p>
+  )}
+  <Blocks items={[root]} lang={lang} />
+</Site>

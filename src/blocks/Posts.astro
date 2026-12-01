@@ -1,0 +1,20 @@
+---
+/**
+ * A library query the editor authored: the entries arrive resolved in `_value.posts`, so this
+ * block lists what the API already filtered and sorted.
+ */
+import type { BlockProps, PostsValue } from './types.ts';
+import { children } from '../flatnode/nodes.ts';
+import PostCard from '../components/PostCard.astro';
+
+type Props = BlockProps<PostsValue>;
+const { block, lang } = Astro.props;
+const { heading, posts } = block._value;
+---
+
+<section class="block posts">
+  {heading && <h2>{heading}</h2>}
+  <div class="card-grid">
+    {children(posts).map((post) => <PostCard post={post} lang={lang} />)}
+  </div>
+</section>

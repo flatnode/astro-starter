@@ -1,0 +1,20 @@
+---
+/**
+ * An anchor, or the bare text when there is nothing live to link to: `href()` returns `null`
+ * for a page without a published version, and a dead link should not ship.
+ */
+import { isExternal } from '../flatnode/links.ts';
+
+interface Props {
+  href: string | null | undefined;
+  class?: string;
+}
+
+const { href, class: className } = Astro.props;
+---
+
+{href ? (
+  <a href={href} class={className} rel={isExternal(href) ? 'noopener' : undefined}><slot /></a>
+) : (
+  <span class={className} aria-disabled="true"><slot /></span>
+)}

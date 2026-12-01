@@ -1,0 +1,25 @@
+---
+import type { RenderedNode } from '../flatnode/nodes.ts';
+import type { PostValue } from '../blocks/types.ts';
+import { localePath, htmlLang, type Lang } from '../flatnode/locale.ts';
+import { siteConfig } from '../site.config.ts';
+import Picture from './Picture.astro';
+
+interface Props {
+  post: RenderedNode<PostValue>;
+  lang: Lang;
+}
+
+const { post, lang } = Astro.props;
+const { title, slug, date, excerpt, cover } = post._value;
+const url = localePath(lang, `${siteConfig.postsPrefix}/${slug}`);
+const when = new Date(date);
+const formatted = Number.isNaN(when.getTime()) ? date : new Intl.DateTimeFormat(htmlLang(lang.locale), { dateStyle: 'long' }).format(when);
+---
+
+<article class="card post-card">
+  {cover && <Picture image={cover} widths={siteConfig.widths.card} aspect={16 / 9} sizes="(min-width: 60rem) 18rem, 100vw" />}
+  <h3><a href={url}>{title}</a></h3>
+  <time datetime={date}>{formatted}</time>
+  {excerpt && <p>{excerpt}</p>}
+</article>

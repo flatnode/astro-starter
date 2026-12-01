@@ -1,0 +1,15 @@
+---
+/**
+ * The root of every page: the `page` component a project is born with, a title and a `body`
+ * slot. If you add fields to it in the admin, render them here.
+ */
+import type { BlockProps, PageValue } from './types.ts';
+import Blocks from './Blocks.astro';
+
+type Props = BlockProps<PageValue>;
+const { block, lang } = Astro.props;
+const { title, body } = block._value;
+---
+
+{title && <h1 class="page-title">{title}</h1>}
+<Blocks items={body} lang={lang} />

@@ -36,3 +36,11 @@ export function resolvedLocale(
   }
   return root._locale;
 }
+
+/**
+ * A project that never configured languages reports one locale called `default`. It is not
+ * a BCP 47 tag, so the HTML `lang` attribute and date formatting need a real one.
+ */
+export function htmlLang(locale: string, fallback = 'en'): string {
+  return locale === 'default' ? fallback : locale;
+}

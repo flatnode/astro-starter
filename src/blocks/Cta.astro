@@ -1,0 +1,16 @@
+---
+import type { BlockProps, CtaValue } from './types.ts';
+import { href } from '../flatnode/links.ts';
+import Link from '../components/Link.astro';
+
+type Props = BlockProps<CtaValue>;
+const { block, lang } = Astro.props;
+const { heading, text, label, target } = block._value;
+const url = href(target, lang);
+---
+
+<section class="block cta">
+  <h2>{heading}</h2>
+  {text && <p>{text}</p>}
+  <Link href={url} class="button">{label}</Link>
+</section>

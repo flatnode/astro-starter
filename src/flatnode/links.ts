@@ -17,8 +17,9 @@ export interface RichtextLinkAttrs {
 export function href(link: LinkRef | null | undefined, lang: Lang): string | null {
   if (!link) return null;
   if (link.id === null) return link.url ?? null; // external
-  if (!link.published || link.url === null) return null;
-  return localePath(lang, link.url);
+  if (!link.published) return null;
+  // The root document's path from the root is empty, which the API spells `null`.
+  return localePath(lang, link.url ?? '');
 }
 
 /**
@@ -28,8 +29,8 @@ export function href(link: LinkRef | null | undefined, lang: Lang): string | nul
  */
 export function richtextHref(attrs: RichtextLinkAttrs, lang: Lang, fileHref?: string | null): string | null {
   if (attrs.node) {
-    if (!attrs.published || !attrs.href) return null;
-    return localePath(lang, attrs.href);
+    if (!attrs.published) return null;
+    return localePath(lang, attrs.href ?? '');
   }
   if (attrs.file) return fileHref ?? null;
   return attrs.href ?? null;

@@ -1,0 +1,29 @@
+---
+/**
+ * Top-level navigation from the published page tree. Titles are the documents' titles, which
+ * the API does not translate yet, so they read the same in every locale.
+ */
+import type { TreePage } from '../flatnode/loader.ts';
+import { localePath, type Lang } from '../flatnode/locale.ts';
+
+interface Props {
+  tree: TreePage[];
+  lang: Lang;
+  /** The current page's path from the root, '' for home. */
+  current: string;
+}
+
+const { tree, lang, current } = Astro.props;
+const home = tree.find((p) => p.depth === 0);
+const top = tree.filter((p) => p.depth === 1);
+const state = (path: string) => (path === current ? 'page' : current.startsWith(`${path}/`) ? 'true' : undefined);
+---
+
+<nav class="site-nav" aria-label="Main">
+  <ul>
+    {home && <li><a href={localePath(lang, '')} aria-current={state('')}>{home.title}</a></li>}
+    {top.map((page) => (
+      <li><a href={localePath(lang, page.path)} aria-current={state(page.path)}>{page.title}</a></li>
+    ))}
+  </ul>
+</nav>

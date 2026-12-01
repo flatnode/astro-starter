@@ -12,10 +12,29 @@ export type Schemas = components['schemas'];
 export type Document = Schemas['Document'];
 export type Project = Schemas['Project'];
 
-/** A rendered content node. `V` is the component's value shape. */
-export type RenderedNode<V = Record<string, unknown>> = Omit<Schemas['RenderedNode'], '_value'> & {
+/**
+ * A rendered content node. `V` is the component's value shape. Written out rather than
+ * derived from `Schemas['RenderedNode']`, whose `additionalProperties: true` index signature
+ * would swallow the named keys under `Omit`; the keys are the spec's.
+ */
+export interface RenderedNode<V = Record<string, unknown>> {
+  /** This version's uuid - what every `/content/{uuid}` endpoint takes. */
+  _uuid: string;
+  _type: 'component';
+  /** The component schema it was built from. */
+  _component: string;
+  /** The stable identity across versions - what a single-entry reference stores. */
+  _entry?: string;
+  /** The component's handle, when it has one. */
+  _handle?: string;
+  /** The language this node actually resolved to. Only on a multilingual project. */
+  _locale?: string;
   _value: V;
-};
+}
+
+/** A node whose value shape is not known yet; what a slot holds before a block narrows it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyNode = RenderedNode<any>;
 
 /** `GET /document/{uuid}`: the root node plus `_document`, or `_document` alone when nothing is live. */
 export type DocumentRender<V = Record<string, unknown>> = Schemas['DocumentRender'] & {
@@ -28,6 +47,9 @@ export type DocumentRender<V = Record<string, unknown>> = Schemas['DocumentRende
  * as `null` in the array rather than being omitted. Filter with `children()`.
  */
 export type SlotChild<V = Record<string, unknown>> = RenderedNode<V> | null;
+
+/** A slot's children as a block receives them, before narrowing. */
+export type Slot = ReadonlyArray<AnyNode | null> | null | undefined;
 
 /** The value of an `image` or `file` field. `variant_id` is the editor's crop, when there is one. */
 export interface ImageRef {
@@ -52,7 +74,7 @@ export interface LinkRef {
 
 /** The live children of a slot, in order. */
 export function children<V = Record<string, unknown>>(
-  slot: ReadonlyArray<SlotChild<V>> | null | undefined,
+  slot: ReadonlyArray<RenderedNode<V> | null> | null | undefined,
 ): RenderedNode<V>[] {
   return (slot ?? []).filter((child): child is RenderedNode<V> => child !== null);
 }

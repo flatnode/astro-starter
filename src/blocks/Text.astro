@@ -1,0 +1,13 @@
+---
+import type { BlockProps, TextValue } from './types.ts';
+import RichText from '../components/RichText.astro';
+
+type Props = BlockProps<TextValue>;
+const { block, lang } = Astro.props;
+const { heading, body } = block._value;
+---
+
+<section class="block text">
+  {heading && <h2>{heading}</h2>}
+  <RichText value={body} lang={lang} />
+</section>

@@ -1,0 +1,19 @@
+---
+/**
+ * The block for a handle no renderer knows. In development it says which one, so a renamed
+ * or new component is found at a glance; in production it renders nothing.
+ */
+import type { BlockProps } from './types.ts';
+
+type Props = BlockProps<unknown>;
+const { block } = Astro.props;
+---
+
+{import.meta.env.DEV && (
+  <section class="block block-unknown">
+    <p>
+      No block renders <code>{block._handle ?? `component ${block._component}`}</code>.
+      Add it to <code>src/blocks/index.ts</code>.
+    </p>
+  </section>
+)}

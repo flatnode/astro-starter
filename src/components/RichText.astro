@@ -1,0 +1,23 @@
+---
+/**
+ * A Rich text value as HTML. Rendering happens in `src/flatnode/richtext.ts`, which knows the
+ * closed vocabulary of blocks and marks; this component only supplies the link rules and the
+ * file pull.
+ */
+import { renderRichtext, type RichtextValue } from '../flatnode/richtext.ts';
+import { pullOriginal } from '../flatnode/media.ts';
+import type { Lang } from '../flatnode/locale.ts';
+
+interface Props {
+  value: RichtextValue;
+  lang: Lang;
+  class?: string;
+  /** 1 turns the editor's h2 into h3, for a block that already has an h2 of its own. */
+  headingOffset?: number;
+}
+
+const { value, lang, class: className = 'prose', headingOffset = 0 } = Astro.props;
+const html = await renderRichtext(value, { lang, headingOffset, fileHref: (uuid) => pullOriginal(uuid) });
+---
+
+{html && <div class={className} set:html={html} />}

@@ -1,0 +1,64 @@
+---
+/**
+ * One post. Built from the `posts` collection, which the Flatnode library loader fills; the
+ * `Posts` block on a page lists the same entries through the editor's query.
+ */
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
+import type { RenderedNode } from '../../../flatnode/nodes.ts';
+import type { PostValue } from '../../../blocks/types.ts';
+import { localePath, htmlLang, type Lang } from '../../../flatnode/locale.ts';
+import { plainText } from '../../../flatnode/richtext.ts';
+import { pullRender } from '../../../flatnode/media.ts';
+import { siteConfig } from '../../../site.config.ts';
+import Site from '../../../layouts/Site.astro';
+import Picture from '../../../components/Picture.astro';
+import RichText from '../../../components/RichText.astro';
+
+export async function getStaticPaths() {
+  const site = (await getEntry('site', 'site'))!.data;
+  const posts = await getCollection('posts');
+  return posts.flatMap((entry) => {
+    const post = entry.data.node as RenderedNode<PostValue>;
+    if (!post._value.slug) return [];
+    const lang: Lang = { locale: entry.data.locale, defaultLocale: site.defaultLocale };
+    const url = localePath(lang, `${siteConfig.postsPrefix}/${post._value.slug}`);
+    const alternates = posts
+      .filter((other) => other.data.entry === entry.data.entry)
+      .map((other) => ({
+        locale: other.data.locale,
+        url: localePath({ locale: other.data.locale, defaultLocale: site.defaultLocale }, `${siteConfig.postsPrefix}/${(other.data.node as RenderedNode<PostValue>)._value.slug}`),
+      }));
+    return [{
+      params: { locale: lang.locale === lang.defaultLocale ? undefined : lang.locale, slug: post._value.slug },
+      props: { entry, lang, url, alternates },
+    }];
+  });
+}
+
+interface Props {
+  entry: CollectionEntry<'posts'>;
+  lang: Lang;
+  url: string;
+  alternates: { locale: string; url: string }[];
+}
+
+const { entry, lang, url, alternates } = Astro.props;
+const post = entry.data.node as RenderedNode<PostValue>;
+const { title, date, excerpt, cover, body } = post._value;
+const when = new Date(date);
+const formatted = Number.isNaN(when.getTime()) ? date : new Intl.DateTimeFormat(htmlLang(lang.locale), { dateStyle: 'long' }).format(when);
+const image = cover ? (await pullRender(cover, { w: 1200, h: 630, fit: 'cover', format: 'jpg' })).src : undefined;
+---
+
+<Site title={title} description={excerpt ?? plainText(body).slice(0, 160)} lang={lang} path={siteConfig.postsPrefix} url={url} alternates={alternates} image={image}>
+  <article class="post">
+    <header>
+      <p class="eyebrow"><a href={localePath(lang, siteConfig.postsPrefix)}>Posts</a></p>
+      <h1>{title}</h1>
+      <time datetime={date}>{formatted}</time>
+    </header>
+    {cover && <Picture image={cover} widths={siteConfig.widths.cover} aspect={16 / 9} sizes="(min-width: 60rem) 56rem, 100vw" priority />}
+    {excerpt && <p class="lead">{excerpt}</p>}
+    <RichText value={body} lang={lang} headingOffset={0} />
+  </article>
+</Site>
