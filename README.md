@@ -22,6 +22,11 @@ npm create astro@latest -- --template flatnode/astro-starter
    few sample pages and posts, then tells you to delete that token. Run it again and it
    changes nothing. On a project that already has pages it adds the components and the
    library only.
+
+   Two things stop it, and it says which: a token without `content.publish`, and a project
+   with *Require approval before publishing* switched on in Project settings, since one token
+   cannot submit and approve its own work. Fix the cause and run it again; it continues where
+   it stopped rather than needing a clean project.
 5. `npm install && npm run dev`, then open <http://localhost:4321>.
 
 `npm run build && npm run preview` is what you deploy: a `dist/` directory with the pages,

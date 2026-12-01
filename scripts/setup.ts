@@ -5,12 +5,13 @@
  *   npm run flatnode:setup
  *
  * Needs FLATNODE_SETUP_TOKEN in .env, a token with create, update, read and content.publish.
- * Safe to run twice: a component whose handle exists and a library whose slug exists are left
- * alone, and sample content is written only into a project with no documents yet.
+ * Safe to run twice, and the way to finish a run that stopped: every step finds what an earlier
+ * run made (a component by handle, a library by slug, a page by slug, an image by title) before
+ * creating it. Sample content goes only into a project that has no live root page of its own.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { flatnode, must, type Flatnode } from '../src/flatnode/client.ts';
+import { flatnode, must, FlatnodeApiError, type Flatnode } from '../src/flatnode/client.ts';
 import { components, creationOrder, POSTS_LIBRARY } from '../setup/components.ts';
 import { images, pages, posts, type Refs, type SampleBlock, type SamplePage } from '../setup/content.ts';
 
@@ -59,23 +60,80 @@ async function main() {
 
   for (const handle of creationOrder.filter((h) => h !== 'posts')) await createComponent(handle);
 
-  // 2. Documents. A library needs the page tree to exist, so these come before it - and only
-  //    into a project that has none yet.
+  // 2. Documents. A library needs the page tree to exist, so these come before it.
+  //
+  // Everything from here on is resumable: a page is found by its slug before it is created,
+  // a page whose root is already live is left alone, an image is found by its title. So a run
+  // that stops - the token could not publish, the project requires approval, the network went
+  // away - is repaired by running again once the cause is fixed, not by cleaning up first.
+  const pageComponent = uuidOf.get('page');
+  if (!pageComponent) throw new Error('no component with the handle "page" - create one with a title and a body slot, then run again');
+
+  if (project.root && project.root.published && project.root.slug !== 'home') {
+    log(`  sample content: skipped, the project already has pages ("${project.root.title}")`);
+  }
+  // A published root that is not ours means a project in use: components and library only.
+  const seedContent = !project.root || !project.root.published || project.root.slug === 'home';
+
+  const promote = async (uuid: string) => {
+    const result = await api.POST('/content/{uuid}/promote', { params: { path: { uuid } } });
+    if (result.response.status === 422 && JSON.stringify(result.error ?? '').includes('requires approval')) {
+      throw new Error(
+        'This project requires approval before publishing, so one token cannot make anything live.\n' +
+          'In the admin, open Project settings and turn off "Require approval before publishing" ' +
+          '(turn it back on afterwards if you want it), then run this again; it continues where it stopped.',
+      );
+    }
+    if (result.response.status === 403) {
+      throw new Error(
+        'The setup token may not publish: it needs the content.publish ability as well as create, update and read.\n' +
+          'Mint one with the prefilled link in .env.example, put it in FLATNODE_SETUP_TOKEN, then run this again; it continues where it stopped.',
+      );
+    }
+    return must(result);
+  };
+
+  /** The document for a sample page, found by slug or created. */
+  const existingDocuments = new Map((must(await api.GET('/document')).data ?? []).map((d) => [d.slug, d]));
   const pageIds = new Map<string, string>();
-  const fresh = project.root === null;
-  if (fresh) {
-    log('Creating pages');
-    const createDocuments = async (list: SamplePage[], parent: string | null) => {
-      for (const page of list) {
+  /** Pages whose root is live already; their blocks are assumed to be there too. */
+  const livePages = new Set<string>();
+  /** The root block of each page, found or created. */
+  const rootBlocks = new Map<string, string>();
+
+  const ensureDocuments = async (list: SamplePage[], parent: string | null) => {
+    for (const page of list) {
+      const slug = page.title.toLowerCase();
+      let document = existingDocuments.get(slug);
+      if (document) {
+        log(`  page ${page.title}: exists`);
+      } else {
         // `position` is only legal together with `parent`.
         const body = parent ? { title: page.title, parent, position: 'last' as const } : { title: page.title };
-        const { document } = must(await api.POST('/document', { body }));
-        pageIds.set(page.key, document._uuid);
-        log(`  ${page.title}`);
-        if (page.children) await createDocuments(page.children, document._uuid);
+        document = must(await api.POST('/document', { body })).document;
+        existingDocuments.set(slug, document);
+        log(`  page ${page.title}: created`);
       }
-    };
-    await createDocuments(pages, null);
+      pageIds.set(page.key, document._uuid);
+
+      // The root block: live already, a draft from a stopped run, or missing.
+      const versions = must(await api.GET('/document/{uuid}/versions', { params: { path: { uuid: document._uuid } } })).data ?? [];
+      const live = versions.find((v) => v.status === 'promoted');
+      const draft = versions.find((v) => v.status === 'draft');
+      if (live) {
+        livePages.add(page.key);
+      } else {
+        const root = draft?._uuid ?? must(await api.POST('/content', { body: { DocumentId: document._uuid, ComponentId: pageComponent, position: 'last', data: { title: page.title } } as never })).data!._uuid;
+        await promote(root); // the first one is the probe: a token that cannot publish stops here, with one page to show for it
+        rootBlocks.set(page.key, root);
+      }
+      if (page.children) await ensureDocuments(page.children, document._uuid);
+    }
+  };
+
+  if (seedContent) {
+    log('Pages');
+    await ensureDocuments(pages, null);
   }
 
   // 3. The Posts library, then the `posts` component that refers to it by slug.
@@ -99,19 +157,22 @@ async function main() {
   }
   await createComponent('posts');
 
-  if (!fresh) {
-    log(`  sample content: skipped, the project already has pages ("${project.root!.title}")`);
+  if (!seedContent) {
     done();
     return;
   }
 
-  // 4. Sample content.
-  const pageComponent = uuidOf.get('page');
-  if (!pageComponent) throw new Error('no component with the handle "page" - create one with a title and a body slot, then run again');
-
-  log('Uploading images');
+  // 4. Sample content, for every page whose root was not live already.
+  log('Images');
+  const files = must(await api.GET('/file', { params: { query: { only: 'images' } } })).data ?? [];
   const imageIds = new Map<string, string>();
   for (const [key, image] of Object.entries(images)) {
+    const found = files.find((f) => f.title === image.title);
+    if (found) {
+      imageIds.set(key, found.id);
+      log(`  ${image.file}: exists`);
+      continue;
+    }
     const form = new FormData();
     form.set('title', image.title);
     form.set('filename', image.file);
@@ -126,15 +187,13 @@ async function main() {
     // The upload takes title and bytes; the caption is a second call.
     must(await api.PATCH('/file/{uuid}', { params: { path: { uuid: data._uuid } }, body: { title: image.title, caption: image.caption } }));
     imageIds.set(key, data._uuid);
-    log(`  ${image.file}`);
+    log(`  ${image.file}: uploaded`);
   }
 
   const refs: Refs = {
     image: (key) => ({ id: imageIds.get(key) ?? missing('image', key) }),
     page: (key) => pageIds.get(key) ?? missing('page', key),
   };
-
-  const promote = async (uuid: string) => must(await api.POST('/content/{uuid}/promote', { params: { path: { uuid } } }));
 
   const createBlock = async (documentId: string, block: SampleBlock, parent?: { HostContentId: string; Slot: string }) => {
     const componentId = uuidOf.get(block.handle) ?? missing('component', block.handle);
@@ -148,24 +207,34 @@ async function main() {
     return created._uuid;
   };
 
-  log('Writing blocks');
+  log('Blocks');
   const fillPages = async (list: SamplePage[]) => {
     for (const page of list) {
-      const documentId = pageIds.get(page.key)!;
-      const root = await createBlock(documentId, { handle: 'page', data: () => ({ title: page.title }) });
-      for (const block of page.blocks) await createBlock(documentId, block, { HostContentId: root, Slot: 'body' });
-      log(`  ${page.title}: ${page.blocks.length} block(s)`);
+      if (livePages.has(page.key)) {
+        log(`  ${page.title}: exists`);
+      } else {
+        const root = rootBlocks.get(page.key)!;
+        for (const block of page.blocks) await createBlock(pageIds.get(page.key)!, block, { HostContentId: root, Slot: 'body' });
+        log(`  ${page.title}: ${page.blocks.length} block(s)`);
+      }
       if (page.children) await fillPages(page.children);
     }
   };
   await fillPages(pages);
 
-  log('Writing posts');
+  log('Posts');
   for (const post of posts) {
+    const existing = must(
+      await api.GET('/library/{uuid}/entries', { params: { path: { uuid: library._uuid }, query: { filter: { slug: { eq: post.slug } } } as never } }),
+    ).data as unknown[];
+    if (existing.length > 0) {
+      log(`  ${post.title}: exists`);
+      continue;
+    }
     const data = { title: post.title, slug: post.slug, date: post.date, excerpt: post.excerpt, cover: refs.image(post.cover), body: post.body(refs) };
     const created = must(await api.POST('/library/{uuid}/entries', { params: { path: { uuid: library._uuid } }, body: { data } as never })).data!;
     await promote(created._uuid);
-    log(`  ${post.title}`);
+    log(`  ${post.title}: created`);
   }
 
   done();
@@ -182,5 +251,9 @@ function done() {
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
+  if (error instanceof FlatnodeApiError && error.status === 403) {
+    console.error('The setup token needs the abilities create, update, read and content.publish. See .env.example for a link that prefills the form.');
+  }
+  console.error('Run it again once that is fixed: the setup continues where it stopped.');
   process.exit(1);
 });

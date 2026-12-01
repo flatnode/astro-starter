@@ -119,6 +119,27 @@ export function retryingFetch(run: ReturnType<typeof limiter>) {
   };
 }
 
+/**
+ * Query strings the way Laravel reads them: a nested object becomes bracketed keys
+ * (`filter[date][gte]=2026-01-01`), an array a comma list (`sort=-date,title`). openapi-fetch's
+ * own deepObject style stops at one level, and `filter[field][op]` needs two.
+ */
+export function laravelQuery(params: Record<string, unknown>): string {
+  const pairs: string[] = [];
+  const walk = (key: string, value: unknown) => {
+    if (value === undefined || value === null) return;
+    if (Array.isArray(value)) {
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(value.join(','))}`);
+    } else if (typeof value === 'object') {
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) walk(`${key}[${k}]`, v);
+    } else {
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+    }
+  };
+  for (const [key, value] of Object.entries(params)) walk(key, value);
+  return pairs.join('&');
+}
+
 const clients = new Map<string, Flatnode>();
 
 /**
@@ -142,8 +163,7 @@ export function flatnode(tokenVar: 'FLATNODE_TOKEN' | 'FLATNODE_SETUP_TOKEN' = '
     baseUrl: env.apiBase,
     headers,
     fetch: doFetch,
-    // Laravel reads `filter[field][op]=v` and `sort=a,b`.
-    querySerializer: { object: { style: 'deepObject', explode: true }, array: { style: 'form', explode: false } },
+    querySerializer: laravelQuery,
   });
 
   const client: Flatnode = {
