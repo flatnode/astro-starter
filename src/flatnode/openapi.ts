@@ -1341,7 +1341,7 @@ export interface components {
              * @default last
              * @enum {string}
              */
-            position: "first" | "last";
+            position?: "first" | "last";
             /** Format: date-time */
             revealAt?: string | null;
             /** Format: date-time */
@@ -1481,7 +1481,7 @@ export interface components {
              * @default last
              * @enum {string}
              */
-            position: "first" | "last" | "after";
+            position?: "first" | "last" | "after";
             /**
              * Format: uuid
              * @description With `position: after` - the sibling to follow.
@@ -1730,7 +1730,7 @@ export interface components {
                 allowAnimated?: boolean;
             } | null;
             /** @default true */
-            enabled: boolean;
+            enabled?: boolean;
         };
         VariantDefinition: components["schemas"]["VariantDefinitionInput"] & Record<string, never>;
         Library: {

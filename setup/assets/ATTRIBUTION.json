@@ -1,0 +1,34 @@
+{
+  "aurora-hero": {
+    "title": "File:Aurora borealis above Lyngenfjorden, 2012 March.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Aurora_borealis_above_Lyngenfjorden%2C_2012_March.jpg/1920px-Aurora_borealis_above_Lyngenfjorden%2C_2012_March.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0",
+    "author": "Ximonic (Simo Räsänen)",
+    "source": "https://commons.wikimedia.org/wiki/File:Aurora_borealis_above_Lyngenfjorden,_2012_March.jpg",
+    "file": "aurora-hero.jpg"
+  },
+  "dome-night": {
+    "title": "File:The Test-Bed Telescope 2 dome at night (eso2107h).jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/The_Test-Bed_Telescope_2_dome_at_night_%28eso2107h%29.jpg/1920px-The_Test-Bed_Telescope_2_dome_at_night_%28eso2107h%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "author": "F. Ocaña/J. Isabel/Quasar SR",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Test-Bed_Telescope_2_dome_at_night_(eso2107h).jpg",
+    "file": "dome-night.jpg"
+  },
+  "milkyway": {
+    "title": "File:Davis Mountains View of Milky Way.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Davis_Mountains_View_of_Milky_Way.jpg/1920px-Davis_Mountains_View_of_Milky_Way.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "author": "Carl Young",
+    "source": "https://commons.wikimedia.org/wiki/File:Davis_Mountains_View_of_Milky_Way.jpg",
+    "file": "milkyway.jpg"
+  },
+  "telescope-open": {
+    "title": "File:Twilight Unit Telescope (jml pna eso 10-cc).jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Twilight_Unit_Telescope_%28jml_pna_eso_10-cc%29.jpg/1920px-Twilight_Unit_Telescope_%28jml_pna_eso_10-cc%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "author": "Jean-Marc Lecleire/PNA/ESO",
+    "source": "https://commons.wikimedia.org/wiki/File:Twilight_Unit_Telescope_(jml_pna_eso_10-cc).jpg",
+    "file": "telescope-open.jpg"
+  }
+}
